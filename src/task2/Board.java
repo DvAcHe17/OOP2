@@ -9,11 +9,15 @@ public class Board {
     private final char[][] cells = new char[ROWS][COLS];
 
     public Board() {
+        this('X', 'O');
+    }
+
+    Board(char top, char bottom) {
         for (int row = 0; row < ROWS; row++) {
             // Между соседними клетками оставляем место для смещения следующего ряда.
             int start = COLS / 2 - WIDTHS[row] + 1;
             for (int col = start; col < COLS - start; col += 2) {
-                cells[row][col] = row < 4 ? 'X' : row > 12 ? 'O' : '.';
+                cells[row][col] = row < 4 ? top : row > 12 ? bottom : '.';
             }
         }
     }
@@ -25,6 +29,16 @@ public class Board {
 
     public char at(Position p) {
         return cells[p.row()][p.col()];
+    }
+
+    public boolean hasFinished(char player) {
+        int firstRow = player == 'X' ? 13 : 0;
+        for (int row = firstRow; row < firstRow + 4; row++) {
+            for (char cell : cells[row]) {
+                if (cell != 0 && cell != player) return false;
+            }
+        }
+        return true;
     }
 
     public boolean move(char player, List<Position> path) {

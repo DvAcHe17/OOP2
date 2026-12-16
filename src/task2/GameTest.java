@@ -9,7 +9,36 @@ public class GameTest {
         }
         testBoard();
         testMoves();
+        testGame();
         System.out.println("Все проверки пройдены");
+    }
+
+    private static void testGame() {
+        List<Position> finishX = List.of(new Position(12, 10), new Position(13, 9));
+        List<Position> finishO = List.of(new Position(4, 10), new Position(3, 9));
+        Game game = nearFinish();
+        assert !game.play(finishO) && game.currentPlayer() == 'X';
+        assert game.play(finishX) && game.currentPlayer() == 'O';
+        assert !game.play(finishX) && game.currentPlayer() == 'O';
+        assert game.result() == Game.Result.PLAYING;
+        assert game.play(finishO) && game.result() == Game.Result.DRAW;
+        assert !game.play(finishX.reversed());
+
+        game = nearFinish();
+        assert game.play(finishX);
+        assert game.play(List.of(new Position(4, 10), new Position(4, 12)));
+        assert game.result() == Game.Result.X_WINS;
+
+        game = nearFinish();
+        assert game.play(List.of(new Position(12, 10), new Position(12, 12)));
+        assert game.play(finishO) && game.result() == Game.Result.O_WINS;
+    }
+
+    private static Game nearFinish() {
+        Board board = new Board('O', 'X');
+        assert board.move('X', List.of(new Position(13, 9), new Position(12, 10)));
+        assert board.move('O', List.of(new Position(3, 9), new Position(4, 10)));
+        return new Game(board);
     }
 
     private static void testMoves() {
