@@ -1,12 +1,31 @@
 package task2;
 
+import java.util.List;
+
 public class GameTest {
     public static void main(String[] args) {
         if (!GameTest.class.desiredAssertionStatus()) {
             throw new IllegalStateException("Запустите тесты с ключом -ea");
         }
         testBoard();
+        testMoves();
         System.out.println("Все проверки пройдены");
+    }
+
+    private static void testMoves() {
+        Board board = new Board();
+        Position start = new Position(2, 10);
+        Position end = new Position(4, 12);
+        assert !board.move('X', List.of(start, end, new Position(4, 14)));
+        assert board.at(start) == 'X' && board.at(end) == '.';
+        assert !board.move('X', List.of(start, new Position(3, 11)));
+        assert !board.move('O', List.of(start, end));
+        assert board.move('X', List.of(start, end));
+        assert board.at(start) == '.' && board.at(end) == 'X';
+        assert board.at(new Position(3, 11)) == 'X';
+        assert !board.move('X', List.of(end, new Position(6, 14)));
+        assert !board.move('X', List.of(end, new Position(-1, 0)));
+        assert board.move('X', List.of(new Position(3, 9), new Position(4, 10)));
     }
 
     private static void testBoard() {
