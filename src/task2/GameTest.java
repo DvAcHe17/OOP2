@@ -10,7 +10,33 @@ public class GameTest {
         testBoard();
         testMoves();
         testGame();
+        testChain();
+        testInput();
         System.out.println("Все проверки пройдены");
+    }
+
+    private static void testChain() {
+        Board board = new Board();
+        Position p = new Position(13, 9);
+        for (int row = 12; row >= 5; row--) {
+            Position next = new Position(row, row % 2 == 0 ? 10 : 11);
+            assert board.move('O', List.of(p, next));
+            p = next;
+        }
+        Position start = new Position(2, 10);
+        Position middle = new Position(4, 12);
+        Position end = new Position(6, 10);
+        assert !board.move('X', List.of(start, middle, start));
+        assert board.move('X', List.of(start, middle, end));
+        assert board.at(start) == '.' && board.at(middle) == '.' && board.at(end) == 'X';
+        assert board.at(new Position(3, 11)) == 'X' && board.at(p) == 'O';
+    }
+
+    private static void testInput() {
+        assert Main.parse("  3  9 4 10 ").equals(List.of(new Position(3, 9), new Position(4, 10)));
+        assert Main.parse("3 9 4").isEmpty();
+        assert Main.parse("abc 9 4 10").isEmpty();
+        assert Main.parse("").isEmpty();
     }
 
     private static void testGame() {
