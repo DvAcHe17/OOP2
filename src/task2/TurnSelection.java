@@ -8,11 +8,17 @@ import java.util.Set;
 final class TurnSelection {
     private final Board board;
     private final Game game;
+    private final Opponent opponent;
     private List<Position> path = List.of();
     private Set<Position> targets = Set.of();
 
     TurnSelection(Board board) {
+        this(board, Opponent.HUMAN);
+    }
+
+    TurnSelection(Board board, Opponent opponent) {
         this.board = board;
+        this.opponent = opponent;
         game = new Game(board);
     }
 
@@ -28,12 +34,16 @@ final class TurnSelection {
         return targets;
     }
 
+    boolean isBotTurn() {
+        return opponent.isBotTurn(game);
+    }
+
     boolean canFinish() {
-        return path.size() >= 2;
+        return !isBotTurn() && path.size() >= 2;
     }
 
     char pieceAt(Position p) {
-        if (canFinish()) {
+        if (path.size() >= 2) {
             if (p.equals(path.getFirst())) return '.';
             if (p.equals(path.getLast())) return game.currentPlayer();
         }
@@ -41,7 +51,7 @@ final class TurnSelection {
     }
 
     boolean select(Position p) {
-        if (game.result() != Game.Result.PLAYING || !board.contains(p)) return false;
+        if (isBotTurn() || game.result() != Game.Result.PLAYING || !board.contains(p)) return false;
         if (targets.contains(p)) {
             List<Position> next = new ArrayList<>(path);
             next.add(p);
@@ -55,16 +65,24 @@ final class TurnSelection {
     }
 
     void undo() {
-        if (!path.isEmpty()) setPath(path.subList(0, path.size() - 1));
+        if (!isBotTurn() && !path.isEmpty()) setPath(path.subList(0, path.size() - 1));
     }
 
     void cancel() {
-        setPath(List.of());
+        if (!isBotTurn()) setPath(List.of());
     }
 
     boolean finish() {
         if (!canFinish() || !game.play(path)) return false;
-        cancel();
+        setPath(List.of());
+        // Сначала показываем маршрут бота на доске
+        if (isBotTurn()) path = opponent.bot.chooseMove(board, game.currentPlayer());
+        return true;
+    }
+
+    boolean finishBot() {
+        if (!isBotTurn() || !game.play(path)) return false;
+        setPath(List.of());
         return true;
     }
 
@@ -74,13 +92,9 @@ final class TurnSelection {
             targets = Set.of();
             return;
         }
-        // Подсказки проверяем по тем же правилам, что и ход
         Set<Position> choices = new HashSet<>();
-        List<Position> candidate = new ArrayList<>(path);
-        for (Position p : board.positions()) {
-            candidate.add(p);
-            if (board.canMove(game.currentPlayer(), candidate)) choices.add(p);
-            candidate.removeLast();
+        for (var route : board.continuations(game.currentPlayer(), path)) {
+            choices.add(route.getLast());
         }
         targets = Set.copyOf(choices);
     }
