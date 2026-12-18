@@ -12,6 +12,8 @@ public final class Board {
     public static final int ROWS = WIDTHS.length;
     public static final int COLS = 25;
     public static final int PIECES = 10;
+    static final int CAMP_ROWS = 4;
+    static final int GOAL_ROW = ROWS - CAMP_ROWS;
     private final char[][] cells = new char[ROWS][COLS];
     private final List<Position> positions;
     private static final List<MoveRule> STANDARD_RULES = List.of(new Step(), new JumpChain());
@@ -29,6 +31,14 @@ public final class Board {
         this(top, bottom, STANDARD_RULES);
     }
 
+    Board(Board other) {
+        rules = other.rules;
+        positions = other.positions;
+        for (int row = 0; row < ROWS; row++) {
+            System.arraycopy(other.cells[row], 0, cells[row], 0, COLS);
+        }
+    }
+
     private Board(char top, char bottom, List<? extends MoveRule> rules) {
         this.rules = List.copyOf(rules);
         List<Position> points = new ArrayList<>();
@@ -37,7 +47,7 @@ public final class Board {
             int start = COLS / 2 - WIDTHS[row] + 1;
             for (int col = start; col < COLS - start; col += 2) {
                 points.add(new Position(row, col));
-                cells[row][col] = row < 4 ? top : row > 12 ? bottom : '.';
+                cells[row][col] = row < CAMP_ROWS ? top : row >= GOAL_ROW ? bottom : '.';
             }
         }
         positions = List.copyOf(points);
@@ -63,8 +73,8 @@ public final class Board {
     public int atGoal(char player) {
         if (player != 'X' && player != 'O') return 0;
         int count = 0;
-        int firstRow = player == 'X' ? 13 : 0;
-        for (int row = firstRow; row < firstRow + 4; row++) {
+        int firstRow = player == 'X' ? GOAL_ROW : 0;
+        for (int row = firstRow; row < firstRow + CAMP_ROWS; row++) {
             for (char cell : cells[row]) {
                 if (cell == player) count++;
             }
