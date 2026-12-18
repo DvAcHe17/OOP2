@@ -14,16 +14,18 @@ public class Main {
     public static void main(String[] args) {
         var options = new ArrayList<>(List.of(args));
         if (options.remove("--console") || GraphicsEnvironment.isHeadless()) {
-            Opponent opponent;
+            Opponent red = Opponent.HUMAN;
+            Opponent blue = Opponent.HUMAN;
             try {
-                if (options.size() > 1) throw new IllegalArgumentException();
-                opponent = options.isEmpty() ? Opponent.HUMAN
-                        : Opponent.valueOf(options.getFirst().toUpperCase(Locale.ROOT));
+                if (options.size() > 2) throw new IllegalArgumentException();
+                if (options.size() == 2) red = Opponent.valueOf(options.getFirst().toUpperCase(Locale.ROOT));
+                if (!options.isEmpty()) blue = Opponent.valueOf(options.getLast().toUpperCase(Locale.ROOT));
+                if (options.size() == 2 && (red.bot == null || blue.bot == null)) throw new IllegalArgumentException();
             } catch (IllegalArgumentException e) {
-                System.out.println("Запуск: --console [easy | medium | hard]");
+                System.out.println("После --console укажи до двух уровней: easy, medium или hard.");
                 return;
             }
-            playConsole(opponent);
+            playConsole(red, blue);
         } else {
             SwingUtilities.invokeLater(Main::openWindow);
         }
@@ -39,27 +41,31 @@ public class Main {
         window.setVisible(true);
     }
 
-    private static void playConsole(Opponent opponent) {
+    private static void playConsole(Opponent red, Opponent blue) {
         Board board = new Board();
         Game game = new Game(board);
         Scanner scanner = new Scanner(System.in);
         System.out.println("Китайские шашки. X идут вниз, O — вверх.");
-        if (opponent.bot != null) System.out.println("Вы играете за X. Соперник: " + opponent + " (O).");
+        if (red.bot != null) System.out.println("X: " + red + ". O: " + blue + ".");
+        else if (blue.bot != null) System.out.println("Вы играете за X. Соперник: " + blue + " (O).");
         System.out.println("Займите все 10 клеток противоположного луча.");
-        System.out.println("Введите ряд и столбец старта и каждой остановки. Пример: 3 9 4 10");
         System.out.println("За ход разрешен один шаг или серия прыжков через шашки любого цвета.");
-        System.out.println("Выход: exit");
+        if (red.bot == null) {
+            System.out.println("Введите ряд и столбец старта и каждой остановки. Пример: 3 9 4 10");
+            System.out.println("Выход: exit");
+        }
         printBoard(board);
 
         while (game.result() == Game.Result.PLAYING) {
             List<Position> path;
-            if (opponent.isBotTurn(game)) {
-                path = opponent.bot.chooseMove(board, game.currentPlayer());
+            Bot bot = game.currentPlayer() == 'X' ? red.bot : blue.bot;
+            if (bot != null) {
+                path = bot.chooseMove(board, game.currentPlayer());
                 if (path.isEmpty()) {
                     System.out.println("У бота нет доступных ходов.");
                     return;
                 }
-                System.out.print("Ход бота:");
+                System.out.print(red.bot == null ? "Ход бота:" : "Ход бота " + game.currentPlayer() + ":");
                 for (Position p : path) System.out.print(" " + p.row() + " " + p.col());
                 System.out.println();
             } else {

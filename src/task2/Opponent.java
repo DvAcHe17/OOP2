@@ -14,10 +14,6 @@ enum Opponent {
         this.bot = bot;
     }
 
-    boolean isBotTurn(Game game) {
-        return bot != null && game.currentPlayer() == 'O' && game.result() == Game.Result.PLAYING;
-    }
-
     @Override
     public String toString() {
         return name;
