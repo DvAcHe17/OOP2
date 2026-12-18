@@ -19,7 +19,30 @@ public class GameTest {
         testPreview();
         testSelection();
         testRoutes();
+        testBot(new EasyBot());
+        testBot(new MediumBot());
+        testProgress();
         System.out.println("Все проверки пройдены");
+    }
+
+    private static void testBot(Bot bot) {
+        Board board = new Board();
+        var before = board.positions().stream().map(board::at).toList();
+        for (char player : new char[]{'X', 'O'}) {
+            var move = bot.chooseMove(board, player);
+            assert board.canMove(player, move);
+            assert before.equals(board.positions().stream().map(board::at).toList());
+        }
+        assert bot.chooseMove(new Board(List.of()), 'O').isEmpty();
+    }
+
+    private static void testProgress() {
+        Board board = new Board();
+        Bot bot = new MediumBot();
+        var red = bot.chooseMove(board, 'X');
+        var blue = bot.chooseMove(board, 'O');
+        assert red.getLast().row() - red.getFirst().row() == 2;
+        assert blue.getFirst().row() - blue.getLast().row() == 2;
     }
 
     private static void testRoutes() {
@@ -112,6 +135,8 @@ public class GameTest {
         assert !board.move('X', List.of(new Position(3, 11), middle, end));
         assert !board.move('X', List.of(start, middle, start));
         assert board.moves('X').contains(List.of(start, middle, end));
+        var jump = new MediumBot().chooseMove(board, 'X');
+        assert jump.getLast().row() - jump.getFirst().row() == 4;
         TurnSelection turn = new TurnSelection(board);
         assert turn.select(start) && turn.select(middle);
         assert turn.targets().contains(end) && turn.select(end);
