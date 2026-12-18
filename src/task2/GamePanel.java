@@ -1,6 +1,8 @@
 package task2;
 
 import javax.swing.*;
+import javax.swing.plaf.basic.BasicArrowButton;
+import javax.swing.plaf.basic.BasicComboBoxUI;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
@@ -19,10 +21,16 @@ final class GamePanel extends JPanel {
     private final Score blue = new Score('O');
     private final JButton finish = button("Завершить ход", true, this::finish);
     private final JButton back = button("Отменить выбор", false, this::undo);
+    private final JComboBox<Opponent> opponents = new JComboBox<>(Opponent.values());
+    private Opponent opponent = Opponent.HUMAN;
     private Board board;
     private BoardView view;
     private TurnSelection turn;
     private int moves;
+    private final Timer reply = new Timer(900, e -> {
+        if (turn.finishBot()) moves++;
+        refresh();
+    });
 
     GamePanel(Board board) {
         super(new BorderLayout());
@@ -32,9 +40,12 @@ final class GamePanel extends JPanel {
         side.setPreferredSize(new Dimension(304, 0));
         side.setBorder(BorderFactory.createEmptyBorder(26, 24, 24, 24));
         side.setBackground(SIDE);
-        Font title = new Font("Serif", Font.BOLD, 34);
-        side.add(label("Китайские", title, PAPER, 38));
-        side.add(label("шашки", title, PAPER, 38));
+        Font title = new Font("Serif", Font.BOLD, 26);
+        side.add(label("Китайские шашки", title, PAPER, 38));
+        side.add(Box.createVerticalStrut(10));
+        setupOpponents();
+        side.add(opponents);
+        side.add(Box.createVerticalStrut(6));
         side.add(Box.createVerticalGlue());
         side.add(label("В противоположном луче", BODY, MUTED, 32));
         side.add(red);
@@ -48,7 +59,7 @@ final class GamePanel extends JPanel {
         side.add(back);
         side.add(Box.createVerticalStrut(10));
         side.add(Box.createVerticalGlue());
-        side.add(button("Новая партия", false, this::restart));
+        side.add(button("Новая партия", false, () -> restart(opponent)));
         side.add(Box.createVerticalStrut(8));
         side.add(button("Правила", false, this::rules));
         add(side, BorderLayout.EAST);
@@ -58,13 +69,36 @@ final class GamePanel extends JPanel {
         });
         bind(KeyEvent.VK_BACK_SPACE, this::undo);
         bind(KeyEvent.VK_ENTER, this::finish);
+        reply.setRepeats(false);
         start(board);
     }
 
+    private void setupOpponents() {
+        sizeRow(opponents, 38);
+        opponents.getAccessibleContext().setAccessibleName("Соперник");
+        opponents.setFont(BOLD);
+        opponents.setBackground(BUTTON);
+        opponents.setForeground(PAPER);
+        opponents.setUI(new BasicComboBoxUI() {
+            @Override
+            protected JButton createArrowButton() {
+                var arrow = new BasicArrowButton(SwingConstants.SOUTH, BUTTON, BUTTON, BoardPainter.GOLD, BUTTON);
+                arrow.setBorder(BorderFactory.createEmptyBorder());
+                return arrow;
+            }
+        });
+        opponents.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
+        opponents.addActionListener(e -> {
+            Opponent selected = (Opponent) opponents.getSelectedItem();
+            if (selected != opponent) restart(selected);
+        });
+    }
+
     private void start(Board newBoard) {
+        reply.stop();
         if (view != null) remove(view);
         board = newBoard;
-        turn = new TurnSelection(board);
+        turn = new TurnSelection(board, opponent);
         moves = 0;
         view = new BoardView(board, turn, this::refresh);
         add(view, BorderLayout.CENTER);
@@ -73,10 +107,14 @@ final class GamePanel extends JPanel {
         view.requestFocusInWindow();
     }
 
-    private void restart() {
+    private void restart(Opponent selected) {
         if (moves > 0 && turn.game().result() == Game.Result.PLAYING
-                && JOptionPane.showConfirmDialog(this, "Начать партию заново? Текущая игра закончится.",
-                "Новая партия", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                && JOptionPane.showConfirmDialog(this, "Начать новую партию? Текущая игра закончится.",
+                "Новая партия", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            opponents.setSelectedItem(opponent);
+            return;
+        }
+        opponent = selected;
         start(new Board());
     }
 
@@ -84,6 +122,7 @@ final class GamePanel extends JPanel {
         JOptionPane.showMessageDialog(this, """
                 Переведите 10 шашек в противоположный луч звезды.
                 Красные начинают сверху, синие — снизу.
+                При игре с ботом вы ходите за красных.
 
                 Выберите шашку и одну из подсвеченных клеток.
                 За ход можно сделать один шаг или серию прыжков.
@@ -103,6 +142,7 @@ final class GamePanel extends JPanel {
     private void finish() {
         if (turn.finish()) {
             moves++;
+            if (turn.isBotTurn() && !turn.path().isEmpty()) reply.restart();
             refresh();
             view.requestFocusInWindow();
         }
@@ -121,10 +161,14 @@ final class GamePanel extends JPanel {
             case X_WINS -> "Красные победили!";
             case O_WINS -> "Синие победили!";
             case DRAW -> "Ничья!";
-            case PLAYING -> game.currentPlayer() == 'X' ? "Ход красных" : "Ход синих";
+            case PLAYING -> turn.isBotTurn() ? "Ход бота"
+                    : game.currentPlayer() == 'X' ? "Ход красных" : "Ход синих";
         });
         String text;
         if (!playing) text = "Партия окончена. Всего ходов: " + moves;
+        else if (turn.isBotTurn()) text = turn.path().isEmpty()
+                ? "У бота нет ходов. Начните новую партию."
+                : "Зеленым показан ход синих.";
         else if (turn.path().isEmpty()) text = "Выберите свою шашку на поле.";
         else if (turn.canFinish()) text = turn.targets().isEmpty()
                 ? "Подтвердите ход или вернитесь на шаг назад."
@@ -133,7 +177,7 @@ final class GamePanel extends JPanel {
                 : "Выберите подсвеченную клетку.";
         hint.setText("<html>" + (game.isLastReply() ? "Последний ход для ничьей.<br>" : "") + text + "</html>");
         finish.setEnabled(turn.canFinish());
-        back.setEnabled(!turn.path().isEmpty());
+        back.setEnabled(!turn.isBotTurn() && !turn.path().isEmpty());
         back.setText(turn.canFinish() ? "На шаг назад" : "Отменить выбор");
         repaint();
     }
@@ -223,7 +267,9 @@ final class GamePanel extends JPanel {
             icon.dispose();
             g.setColor(active ? BoardPainter.GOLD : PAPER);
             g.setFont(BOLD);
-            g.drawString(player == 'X' ? "Красные" : "Синие", 49, 25);
+            String name = player == 'X' ? "Красные" : "Синие";
+            if (opponent.bot != null) name += player == 'X' ? " (вы)" : " (бот)";
+            g.drawString(name, 49, 25);
             String score = count + " / " + Board.PIECES;
             g.drawString(score, getWidth() - g.getFontMetrics().stringWidth(score), 25);
             for (int i = 0; i < Board.PIECES; i++) {
