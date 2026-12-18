@@ -16,7 +16,25 @@ public class GameTest {
         testInput();
         testCustomRules();
         testInvalidPaths();
+        testPreview();
         System.out.println("Все проверки пройдены");
+    }
+
+    private static void testPreview() {
+        Board board = new Board();
+        Position start = new Position(3, 9);
+        Position end = new Position(4, 10);
+        List<Position> step = List.of(start, end);
+        assert board.positions().size() == 121;
+        assert board.canMove('X', step);
+        assert !board.canMove('O', step);
+        assert !board.canMove('X', List.of(start, end, new Position(4, 12)));
+        assert board.at(start) == 'X' && board.at(end) == '.';
+        assert board.atGoal('X') == 0 && board.atGoal('O') == 0;
+        Board almost = new Board('O', 'X');
+        assert almost.atGoal('X') == 10 && almost.atGoal('O') == 10;
+        assert almost.move('O', step);
+        assert almost.atGoal('O') == 9 && !almost.hasFinished('O');
     }
 
     private static void testCustomRules() {
