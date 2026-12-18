@@ -1,6 +1,8 @@
 package task2;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -82,6 +84,39 @@ public final class Board {
 
     public boolean canMove(char player, List<Position> path) {
         return isLegal(player, copyPath(path));
+    }
+
+    public List<List<Position>> moves(char player) {
+        List<List<Position>> moves = new ArrayList<>();
+        for (Position start : positions) {
+            if (at(start) != player) continue;
+            var queue = new ArrayDeque<List<Position>>();
+            var visited = new HashSet<Position>();
+            queue.add(List.of(start));
+            while (!queue.isEmpty()) {
+                for (var path : continuations(player, queue.remove())) {
+                    // Для каждой клетки хватит одного кратчайшего пути
+                    if (visited.add(path.getLast())) {
+                        moves.add(path);
+                        queue.add(path);
+                    }
+                }
+            }
+        }
+        return moves;
+    }
+
+    List<List<Position>> continuations(char player, List<Position> path) {
+        var choices = new ArrayList<List<Position>>();
+        var candidate = new ArrayList<>(path);
+        for (Position to : positions) {
+            if (at(to) != '.') continue;
+            candidate.add(to);
+            var route = List.copyOf(candidate);
+            if (isLegal(player, route)) choices.add(route);
+            candidate.removeLast();
+        }
+        return choices;
     }
 
     private static List<Position> copyPath(List<Position> path) {

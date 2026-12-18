@@ -18,7 +18,20 @@ public class GameTest {
         testInvalidPaths();
         testPreview();
         testSelection();
+        testRoutes();
         System.out.println("Все проверки пройдены");
+    }
+
+    private static void testRoutes() {
+        Board board = new Board();
+        for (char player : new char[]{'X', 'O'}) {
+            var moves = board.moves(player);
+            assert moves.size() == 14;
+            assert moves.stream().allMatch(move -> board.canMove(player, move));
+        }
+        assert new Board(List.of(new Step())).moves('X').size() == 8;
+        assert new Board(List.of(new JumpChain())).moves('O').size() == 6;
+        assert new Board(List.of()).moves('X').isEmpty();
     }
 
     private static void testSelection() {
@@ -98,6 +111,7 @@ public class GameTest {
         Position end = new Position(6, 10);
         assert !board.move('X', List.of(new Position(3, 11), middle, end));
         assert !board.move('X', List.of(start, middle, start));
+        assert board.moves('X').contains(List.of(start, middle, end));
         TurnSelection turn = new TurnSelection(board);
         assert turn.select(start) && turn.select(middle);
         assert turn.targets().contains(end) && turn.select(end);
