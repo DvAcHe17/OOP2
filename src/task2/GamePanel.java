@@ -15,21 +15,26 @@ final class GamePanel extends JPanel {
     private static final Color BUTTON = new Color(0x285050);
     private static final Font BODY = new Font("SansSerif", Font.PLAIN, 15);
     private static final Font BOLD = BODY.deriveFont(Font.BOLD);
+    private static final String DUEL = "Бот против бота";
     private final JLabel status = label("", BOLD.deriveFont(23f), BoardPainter.GOLD, 37);
     private final JLabel hint = label("", BODY, PAPER, 66);
     private final Score red = new Score('X');
     private final Score blue = new Score('O');
     private final JButton finish = button("Завершить ход", true, this::finish);
     private final JButton back = button("Отменить выбор", false, this::undo);
-    private final JComboBox<Opponent> opponents = new JComboBox<>(Opponent.values());
-    private Opponent opponent = Opponent.HUMAN;
+    private final JButton pause = button("Пауза", true, this::togglePause);
+    private final JButton speedButton = button("Скорость: 1×", false, this::changeSpeed);
+    private final JComboBox<Object> opponents = new JComboBox<>();
+    private Opponent redPlayer = Opponent.HUMAN;
+    private Opponent bluePlayer = Opponent.HUMAN;
     private Board board;
     private BoardView view;
     private TurnSelection turn;
     private int moves;
+    private boolean paused;
+    private int speed = 1;
     private final Timer reply = new Timer(900, e -> {
-        if (turn.finishBot()) moves++;
-        refresh();
+        if (!paused && turn.finishBot()) afterMove();
     });
 
     GamePanel(Board board) {
@@ -55,11 +60,13 @@ final class GamePanel extends JPanel {
         side.add(hint);
         side.add(Box.createVerticalStrut(12));
         side.add(finish);
+        side.add(pause);
         side.add(Box.createVerticalStrut(8));
         side.add(back);
+        side.add(speedButton);
         side.add(Box.createVerticalStrut(10));
         side.add(Box.createVerticalGlue());
-        side.add(button("Новая партия", false, () -> restart(opponent)));
+        side.add(button("Новая партия", false, this::restart));
         side.add(Box.createVerticalStrut(8));
         side.add(button("Правила", false, this::rules));
         add(side, BorderLayout.EAST);
@@ -74,6 +81,8 @@ final class GamePanel extends JPanel {
     }
 
     private void setupOpponents() {
+        for (Opponent opponent : Opponent.values()) opponents.addItem(opponent);
+        opponents.addItem(DUEL);
         sizeRow(opponents, 38);
         opponents.getAccessibleContext().setAccessibleName("Соперник");
         opponents.setFont(BOLD);
@@ -89,40 +98,79 @@ final class GamePanel extends JPanel {
         });
         opponents.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
         opponents.addActionListener(e -> {
-            Opponent selected = (Opponent) opponents.getSelectedItem();
-            if (selected != opponent) restart(selected);
+            if (!currentMode().equals(opponents.getSelectedItem())) restart();
         });
+    }
+
+    private boolean duel() {
+        return redPlayer != Opponent.HUMAN;
+    }
+
+    private Object currentMode() {
+        return duel() ? DUEL : bluePlayer;
     }
 
     private void start(Board newBoard) {
         reply.stop();
         if (view != null) remove(view);
         board = newBoard;
-        turn = new TurnSelection(board, opponent);
+        turn = new TurnSelection(board, redPlayer, bluePlayer);
         moves = 0;
+        paused = false;
+        finish.setVisible(!duel());
+        back.setVisible(!duel());
+        pause.setVisible(duel());
+        speedButton.setVisible(duel());
         view = new BoardView(board, turn, this::refresh);
+        view.setFocusable(!duel());
         add(view, BorderLayout.CENTER);
         revalidate();
         refresh();
-        view.requestFocusInWindow();
+        if (duel()) pause.requestFocusInWindow();
+        else view.requestFocusInWindow();
+        scheduleBot();
     }
 
-    private void restart(Opponent selected) {
-        if (moves > 0 && turn.game().result() == Game.Result.PLAYING
-                && JOptionPane.showConfirmDialog(this, "Начать новую партию? Текущая игра закончится.",
-                "Новая партия", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
-            opponents.setSelectedItem(opponent);
-            return;
+    private void restart() {
+        reply.stop();
+        if (choosePlayers()) {
+            start(new Board());
+        } else {
+            opponents.setSelectedItem(currentMode());
+            scheduleBot();
         }
-        opponent = selected;
-        start(new Board());
+    }
+
+    private boolean choosePlayers() {
+        boolean playing = moves > 0 && turn.game().result() == Game.Result.PLAYING;
+        if (opponents.getSelectedItem() instanceof Opponent selected) {
+            if (playing && JOptionPane.showConfirmDialog(this, "Начать новую партию? Текущая игра закончится.",
+                    "Новая партия", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return false;
+            redPlayer = Opponent.HUMAN;
+            bluePlayer = selected;
+        } else {
+            Opponent[] levels = {Opponent.EASY, Opponent.MEDIUM, Opponent.HARD};
+            var x = new JComboBox<>(levels);
+            var o = new JComboBox<>(levels);
+            x.setSelectedItem(duel() ? redPlayer : Opponent.MEDIUM);
+            o.setSelectedItem(duel() ? bluePlayer : Opponent.HARD);
+            Object[] fields = {"Красные (X)", x, "Синие (O)", o, playing ? "Текущая партия закончится." : null};
+            if (JOptionPane.showOptionDialog(this, fields, DUEL, JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.PLAIN_MESSAGE, null, new String[]{"Начать", "Отмена"}, "Начать") != 0) return false;
+            redPlayer = (Opponent) x.getSelectedItem();
+            bluePlayer = (Opponent) o.getSelectedItem();
+        }
+        return true;
     }
 
     private void rules() {
+        reply.stop();
         JOptionPane.showMessageDialog(this, """
                 Переведите 10 шашек в противоположный луч звезды.
                 Красные начинают сверху, синие — снизу.
                 При игре с ботом вы ходите за красных.
+                В режиме «Бот против бота» выберите уровень каждой стороны.
+                Во время партии можно менять скорость и ставить игру на паузу.
 
                 Выберите шашку и одну из подсвеченных клеток.
                 За ход можно сделать один шаг или серию прыжков.
@@ -137,15 +185,45 @@ final class GamePanel extends JPanel {
                 Enter — завершить ход, Esc — сбросить весь маршрут.
                 Правая кнопка мыши или Backspace — на шаг назад.""",
                 "Правила игры", JOptionPane.PLAIN_MESSAGE);
+        scheduleBot();
     }
 
     private void finish() {
         if (turn.finish()) {
-            moves++;
-            if (turn.isBotTurn() && !turn.path().isEmpty()) reply.restart();
-            refresh();
+            afterMove();
             view.requestFocusInWindow();
         }
+    }
+
+    private void afterMove() {
+        moves++;
+        refresh();
+        scheduleBot();
+    }
+
+    private void scheduleBot() {
+        reply.stop();
+        if (paused || !turn.isBotTurn() || turn.path().isEmpty()) return;
+        reply.setInitialDelay(duel() ? 900 / speed : 900);
+        reply.start();
+    }
+
+    private void togglePause() {
+        paused = !paused;
+        refresh();
+        scheduleBot();
+    }
+
+    private void changeSpeed() {
+        speed = speed == 8 ? 1 : speed * 2;
+        speedButton.setText("Скорость: " + speed + "×");
+        scheduleBot();
+    }
+
+    @Override
+    public void removeNotify() {
+        reply.stop();
+        super.removeNotify();
     }
 
     private void undo() {
@@ -161,14 +239,14 @@ final class GamePanel extends JPanel {
             case X_WINS -> "Красные победили!";
             case O_WINS -> "Синие победили!";
             case DRAW -> "Ничья!";
-            case PLAYING -> turn.isBotTurn() ? "Ход бота"
+            case PLAYING -> turn.isBotTurn() && !duel() ? "Ход бота"
                     : game.currentPlayer() == 'X' ? "Ход красных" : "Ход синих";
         });
         String text;
         if (!playing) text = "Партия окончена. Всего ходов: " + moves;
-        else if (turn.isBotTurn()) text = turn.path().isEmpty()
-                ? "У бота нет ходов. Начните новую партию."
-                : "Зеленым показан ход синих.";
+        else if (turn.isBotTurn() && turn.path().isEmpty()) text = "У бота нет ходов. Начните новую партию.";
+        else if (duel()) text = (paused ? "Пауза. " : "") + "Ход № " + (moves + 1);
+        else if (turn.isBotTurn()) text = "Зеленым показан ход синих.";
         else if (turn.path().isEmpty()) text = "Выберите свою шашку на поле.";
         else if (turn.canFinish()) text = turn.targets().isEmpty()
                 ? "Подтвердите ход или вернитесь на шаг назад."
@@ -177,6 +255,9 @@ final class GamePanel extends JPanel {
                 : "Выберите подсвеченную клетку.";
         hint.setText("<html>" + (game.isLastReply() ? "Последний ход для ничьей.<br>" : "") + text + "</html>");
         finish.setEnabled(turn.canFinish());
+        pause.setText(paused ? "Продолжить" : "Пауза");
+        pause.setEnabled(playing && !turn.path().isEmpty());
+        speedButton.setEnabled(pause.isEnabled());
         back.setEnabled(!turn.isBotTurn() && !turn.path().isEmpty());
         back.setText(turn.canFinish() ? "На шаг назад" : "Отменить выбор");
         repaint();
@@ -268,7 +349,8 @@ final class GamePanel extends JPanel {
             g.setColor(active ? BoardPainter.GOLD : PAPER);
             g.setFont(BOLD);
             String name = player == 'X' ? "Красные" : "Синие";
-            if (opponent.bot != null) name += player == 'X' ? " (вы)" : " (бот)";
+            if (duel()) name = (player == 'X' ? redPlayer : bluePlayer).toString();
+            else if (bluePlayer.bot != null) name += player == 'X' ? " (вы)" : " (бот)";
             g.drawString(name, 49, 25);
             String score = count + " / " + Board.PIECES;
             g.drawString(score, getWidth() - g.getFontMetrics().stringWidth(score), 25);
