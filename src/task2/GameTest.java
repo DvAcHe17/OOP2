@@ -21,6 +21,8 @@ public class GameTest {
         testRoutes();
         testBot(new EasyBot());
         testBot(new MediumBot());
+        testBot(new HardBot());
+        testLastReply();
         testProgress();
         System.out.println("Все проверки пройдены");
     }
@@ -34,6 +36,17 @@ public class GameTest {
             assert before.equals(board.positions().stream().map(board::at).toList());
         }
         assert bot.chooseMove(new Board(List.of()), 'O').isEmpty();
+    }
+
+    private static void testLastReply() {
+        Board board = nearFinishBoard();
+        var red = List.of(new Position(12, 10), new Position(13, 9));
+        Bot bot = new HardBot();
+        Game game = new Game(board);
+        assert bot.chooseMove(board, 'X').equals(red);
+        assert game.play(red) && game.isLastReply();
+        assert game.play(bot.chooseMove(board, 'O'));
+        assert game.result() == Game.Result.DRAW;
     }
 
     private static void testProgress() {
@@ -158,7 +171,7 @@ public class GameTest {
     private static void testGame() {
         List<Position> finishX = List.of(new Position(12, 10), new Position(13, 9));
         List<Position> finishO = List.of(new Position(4, 10), new Position(3, 9));
-        Game game = nearFinish();
+        Game game = new Game(nearFinishBoard());
         assert !game.isLastReply();
         assert !game.play(finishO) && game.currentPlayer() == 'X';
         assert game.play(finishX) && game.currentPlayer() == 'O';
@@ -170,21 +183,21 @@ public class GameTest {
         assert !game.isLastReply();
         assert !game.play(finishX.reversed());
 
-        game = nearFinish();
+        game = new Game(nearFinishBoard());
         assert game.play(finishX);
         assert game.play(List.of(new Position(4, 10), new Position(4, 12)));
         assert game.result() == Game.Result.X_WINS;
 
-        game = nearFinish();
+        game = new Game(nearFinishBoard());
         assert game.play(List.of(new Position(12, 10), new Position(12, 12)));
         assert game.play(finishO) && game.result() == Game.Result.O_WINS;
     }
 
-    private static Game nearFinish() {
+    private static Board nearFinishBoard() {
         Board board = new Board('O', 'X');
         assert board.move('X', List.of(new Position(13, 9), new Position(12, 10)));
         assert board.move('O', List.of(new Position(3, 9), new Position(4, 10)));
-        return new Game(board);
+        return board;
     }
 
     private static void testMoves() {
