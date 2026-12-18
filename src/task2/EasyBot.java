@@ -16,7 +16,7 @@ public final class EasyBot implements Bot {
         int from = move.getFirst().rowFromStart(player);
         int to = move.getLast().rowFromStart(player);
         // Сначала освобождаем стартовый луч, чтобы не запереть там шашку
-        if (from < Board.CAMP_ROWS && to > from) return 1;
-        return to < Board.CAMP_ROWS ? -1 : 0;
+        if (to > from) return from < Board.CAMP_ROWS ? 2 : 1;
+        return to == from ? 0 : -1;
     }
 }

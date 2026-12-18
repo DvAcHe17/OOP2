@@ -22,6 +22,7 @@ public class GameTest {
         testRoutes();
         testBot(new EasyBot());
         testStartCamp();
+        testEasyFinish();
         testBot(new MediumBot());
         testBot(new HardBot());
         testLastReply();
@@ -48,6 +49,15 @@ public class GameTest {
             var move = bot.chooseMove(board, 'X');
             assert move.getFirst().row() <= 3;
             assert move.getLast().row() > move.getFirst().row();
+        }
+    }
+
+    private static void testEasyFinish() {
+        Board board = nearFinishBoard();
+        Bot bot = new EasyBot();
+        for (char player : new char[]{'X', 'O'}) {
+            assert board.move(player, bot.chooseMove(board, player));
+            assert board.hasFinished(player);
         }
     }
 
