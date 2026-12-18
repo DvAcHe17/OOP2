@@ -7,12 +7,23 @@ import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
-        if (GraphicsEnvironment.isHeadless() || List.of(args).contains("--console")) {
-            playConsole();
+        var options = new ArrayList<>(List.of(args));
+        if (options.remove("--console") || GraphicsEnvironment.isHeadless()) {
+            Opponent opponent;
+            try {
+                if (options.size() > 1) throw new IllegalArgumentException();
+                opponent = options.isEmpty() ? Opponent.HUMAN
+                        : Opponent.valueOf(options.getFirst().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                System.out.println("Запуск: --console [easy | medium | hard]");
+                return;
+            }
+            playConsole(opponent);
         } else {
             SwingUtilities.invokeLater(Main::openWindow);
         }
@@ -28,11 +39,12 @@ public class Main {
         window.setVisible(true);
     }
 
-    private static void playConsole() {
+    private static void playConsole(Opponent opponent) {
         Board board = new Board();
         Game game = new Game(board);
         Scanner scanner = new Scanner(System.in);
         System.out.println("Китайские шашки. X идут вниз, O — вверх.");
+        if (opponent.bot != null) System.out.println("Вы играете за X. Соперник: " + opponent + " (O).");
         System.out.println("Займите все 10 клеток противоположного луча.");
         System.out.println("Введите ряд и столбец старта и каждой остановки. Пример: 3 9 4 10");
         System.out.println("За ход разрешен один шаг или серия прыжков через шашки любого цвета.");
@@ -40,11 +52,23 @@ public class Main {
         printBoard(board);
 
         while (game.result() == Game.Result.PLAYING) {
-            System.out.print("Ход " + game.currentPlayer() + ": ");
-            if (!scanner.hasNextLine()) return;
-            String line = scanner.nextLine().trim();
-            if (line.equalsIgnoreCase("exit")) return;
-            List<Position> path = parse(line);
+            List<Position> path;
+            if (opponent.isBotTurn(game)) {
+                path = opponent.bot.chooseMove(board, game.currentPlayer());
+                if (path.isEmpty()) {
+                    System.out.println("У бота нет доступных ходов.");
+                    return;
+                }
+                System.out.print("Ход бота:");
+                for (Position p : path) System.out.print(" " + p.row() + " " + p.col());
+                System.out.println();
+            } else {
+                System.out.print("Ход " + game.currentPlayer() + ": ");
+                if (!scanner.hasNextLine()) return;
+                String line = scanner.nextLine().trim();
+                if (line.equalsIgnoreCase("exit")) return;
+                path = parse(line);
+            }
             if (path.isEmpty()) {
                 System.out.println("Нужны хотя бы две пары целых чисел.");
             } else if (!game.play(path)) {
