@@ -20,6 +20,7 @@ public class GameTest {
         testSelection();
         testRoutes();
         testBot(new EasyBot());
+        testStartCamp();
         testBot(new MediumBot());
         testBot(new HardBot());
         testLastReply();
@@ -36,6 +37,17 @@ public class GameTest {
             assert before.equals(board.positions().stream().map(board::at).toList());
         }
         assert bot.chooseMove(new Board(List.of()), 'O').isEmpty();
+    }
+
+    private static void testStartCamp() {
+        Board board = new Board();
+        assert board.move('X', List.of(new Position(3, 9), new Position(4, 10)));
+        Bot bot = new EasyBot();
+        for (int i = 0; i < 20; i++) {
+            var move = bot.chooseMove(board, 'X');
+            assert move.getFirst().row() <= 3;
+            assert move.getLast().row() > move.getFirst().row();
+        }
     }
 
     private static void testLastReply() {
