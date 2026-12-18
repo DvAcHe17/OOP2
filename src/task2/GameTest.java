@@ -17,7 +17,28 @@ public class GameTest {
         testCustomRules();
         testInvalidPaths();
         testPreview();
+        testSelection();
         System.out.println("Все проверки пройдены");
+    }
+
+    private static void testSelection() {
+        Board board = new Board();
+        TurnSelection turn = new TurnSelection(board);
+        Position start = new Position(3, 9);
+        Position step = new Position(4, 10);
+        assert !turn.select(new Position(13, 9)) && !turn.finish();
+        assert turn.select(start) && turn.targets().contains(step);
+        assert turn.select(step) && turn.targets().isEmpty();
+        assert board.at(start) == 'X' && turn.pieceAt(start) == '.' && turn.pieceAt(step) == 'X';
+        assert !turn.select(new Position(4, 12));
+        turn.undo();
+        assert turn.path().equals(List.of(start)) && !turn.finish();
+        assert turn.select(step) && turn.finish();
+        assert board.at(start) == '.' && board.at(step) == 'X' && turn.game().currentPlayer() == 'O';
+        assert turn.path().isEmpty() && !turn.finish();
+        assert turn.select(new Position(14, 10));
+        turn.cancel();
+        assert turn.targets().isEmpty() && turn.path().isEmpty();
     }
 
     private static void testPreview() {
@@ -77,7 +98,10 @@ public class GameTest {
         Position end = new Position(6, 10);
         assert !board.move('X', List.of(new Position(3, 11), middle, end));
         assert !board.move('X', List.of(start, middle, start));
-        assert board.move('X', List.of(start, middle, end));
+        TurnSelection turn = new TurnSelection(board);
+        assert turn.select(start) && turn.select(middle);
+        assert turn.targets().contains(end) && turn.select(end);
+        assert turn.finish();
         assert board.at(start) == '.' && board.at(middle) == '.' && board.at(end) == 'X';
         assert board.at(new Position(3, 11)) == 'X' && board.at(p) == 'O';
     }
