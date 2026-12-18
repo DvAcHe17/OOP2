@@ -44,11 +44,18 @@ public class GameTest {
 
     private static void testStartCamp() {
         Board board = new Board();
-        assert board.move('X', List.of(new Position(3, 9), new Position(4, 10)));
-        Bot bot = new EasyBot();
-        for (int i = 0; i < 20; i++) {
+        // Передняя шашка может прыгнуть на четыре ряда
+        Position p = new Position(3, 11);
+        for (int row = 4; row <= 10; row++) {
+            Position next = new Position(row, 10 + row % 2);
+            assert board.move('X', List.of(p, next));
+            p = next;
+        }
+        assert board.move('O', List.of(new Position(14, 14), new Position(12, 12)));
+        assert board.move('O', List.of(new Position(12, 12), new Position(11, 11)));
+        for (Bot bot : List.of(new EasyBot(), new MediumBot(), new HardBot())) {
             var move = bot.chooseMove(board, 'X');
-            assert move.getFirst().row() <= 3;
+            assert move.getFirst().row() < Board.CAMP_ROWS : bot;
             assert move.getLast().row() > move.getFirst().row();
         }
     }
