@@ -1,8 +1,9 @@
 package task2;
 
 import java.util.List;
+import java.util.Objects;
 
-public class Game {
+public final class Game {
     public enum Result { PLAYING, X_WINS, O_WINS, DRAW }
 
     private final Board board;
@@ -10,7 +11,7 @@ public class Game {
     private Result result = Result.PLAYING;
 
     public Game(Board board) {
-        this.board = board;
+        this.board = Objects.requireNonNull(board);
     }
 
     public char currentPlayer() {
@@ -21,13 +22,17 @@ public class Game {
         return result;
     }
 
+    public boolean isLastReply() {
+        return result == Result.PLAYING && currentPlayer == 'O' && board.hasFinished('X');
+    }
+
     public boolean play(List<Position> path) {
         if (result != Result.PLAYING || !board.move(currentPlayer, path)) return false;
 
         if (currentPlayer == 'X') {
             currentPlayer = 'O';
         } else {
-            // Только после ответа O у игроков одинаковое число ходов.
+            // Сравниваем результат после пары ходов
             boolean x = board.hasFinished('X');
             boolean o = board.hasFinished('O');
             if (x && o) result = Result.DRAW;

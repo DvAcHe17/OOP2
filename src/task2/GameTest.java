@@ -75,11 +75,15 @@ public class GameTest {
         List<Position> finishX = List.of(new Position(12, 10), new Position(13, 9));
         List<Position> finishO = List.of(new Position(4, 10), new Position(3, 9));
         Game game = nearFinish();
+        assert !game.isLastReply();
         assert !game.play(finishO) && game.currentPlayer() == 'X';
         assert game.play(finishX) && game.currentPlayer() == 'O';
+        assert game.isLastReply();
         assert !game.play(finishX) && game.currentPlayer() == 'O';
+        assert game.isLastReply();
         assert game.result() == Game.Result.PLAYING;
         assert game.play(finishO) && game.result() == Game.Result.DRAW;
+        assert !game.isLastReply();
         assert !game.play(finishX.reversed());
 
         game = nearFinish();
