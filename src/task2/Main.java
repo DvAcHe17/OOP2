@@ -1,12 +1,34 @@
 // С наступающим вас!
 package task2;
 
+import javax.swing.JFrame;
+import javax.swing.SwingUtilities;
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
+        if (GraphicsEnvironment.isHeadless() || List.of(args).contains("--console")) {
+            playConsole();
+        } else {
+            SwingUtilities.invokeLater(Main::openWindow);
+        }
+    }
+
+    private static void openWindow() {
+        JFrame window = new JFrame("Китайские шашки");
+        window.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        window.setContentPane(new GamePanel(new Board()));
+        window.pack();
+        window.setMinimumSize(new Dimension(764, 600));
+        window.setLocationRelativeTo(null);
+        window.setVisible(true);
+    }
+
+    private static void playConsole() {
         Board board = new Board();
         Game game = new Game(board);
         Scanner scanner = new Scanner(System.in);
