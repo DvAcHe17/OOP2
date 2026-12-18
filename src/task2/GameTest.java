@@ -1,5 +1,7 @@
 package task2;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class GameTest {
@@ -12,7 +14,36 @@ public class GameTest {
         testGame();
         testChain();
         testInput();
+        testCustomRules();
+        testInvalidPaths();
         System.out.println("Все проверки пройдены");
+    }
+
+    private static void testCustomRules() {
+        List<MoveRule> rules = new ArrayList<>();
+        rules.add((path, occupied) -> path.size() == 2 && path.getLast().row() == 8);
+        Board board = new Board(rules);
+        rules.clear();
+        Position start = new Position(3, 9);
+        Position target = new Position(8, 12);
+        assert !board.move('X', List.of(start, new Position(4, 10)));
+        assert !new Board().move('X', List.of(start, target));
+        assert board.move('X', List.of(start, target));
+        assert !board.move('O', List.of(new Position(13, 9), target));
+        assert board.at(target) == 'X';
+    }
+
+    private static void testInvalidPaths() {
+        Board board = new Board();
+        Position start = new Position(3, 9);
+        Position step = new Position(4, 10);
+        assert !board.move('X', null);
+        assert !board.move('X', Arrays.asList(start, null));
+        assert !board.move('X', List.of(start, step, new Position(4, 12)));
+        assert !board.move('X', List.of(start, step, new Position(2, 8)));
+        assert !board.move('X', List.of(start, new Position(4, 9)));
+        assert !board.move('X', List.of(start, new Position(4, Integer.MAX_VALUE)));
+        assert board.at(start) == 'X' && board.at(step) == '.';
     }
 
     private static void testChain() {
@@ -26,6 +57,7 @@ public class GameTest {
         Position start = new Position(2, 10);
         Position middle = new Position(4, 12);
         Position end = new Position(6, 10);
+        assert !board.move('X', List.of(new Position(3, 11), middle, end));
         assert !board.move('X', List.of(start, middle, start));
         assert board.move('X', List.of(start, middle, end));
         assert board.at(start) == '.' && board.at(middle) == '.' && board.at(end) == 'X';
