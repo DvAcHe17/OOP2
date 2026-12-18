@@ -8,7 +8,8 @@ import java.util.Set;
 final class TurnSelection {
     private final Board board;
     private final Game game;
-    private final Opponent opponent;
+    private final Bot red;
+    private final Bot blue;
     private List<Position> path = List.of();
     private Set<Position> targets = Set.of();
 
@@ -17,9 +18,15 @@ final class TurnSelection {
     }
 
     TurnSelection(Board board, Opponent opponent) {
+        this(board, Opponent.HUMAN, opponent);
+    }
+
+    TurnSelection(Board board, Opponent red, Opponent blue) {
         this.board = board;
-        this.opponent = opponent;
+        this.red = red.bot;
+        this.blue = blue.bot;
         game = new Game(board);
+        prepareTurn();
     }
 
     Game game() {
@@ -35,7 +42,16 @@ final class TurnSelection {
     }
 
     boolean isBotTurn() {
-        return opponent.isBotTurn(game);
+        return game.result() == Game.Result.PLAYING && currentBot() != null;
+    }
+
+    private Bot currentBot() {
+        return game.currentPlayer() == 'X' ? red : blue;
+    }
+
+    private void prepareTurn() {
+        targets = Set.of();
+        path = isBotTurn() ? currentBot().chooseMove(board, game.currentPlayer()) : List.of();
     }
 
     boolean canFinish() {
@@ -73,16 +89,16 @@ final class TurnSelection {
     }
 
     boolean finish() {
-        if (!canFinish() || !game.play(path)) return false;
-        setPath(List.of());
-        // Сначала показываем маршрут бота на доске
-        if (isBotTurn()) path = opponent.bot.chooseMove(board, game.currentPlayer());
-        return true;
+        return canFinish() && play();
     }
 
     boolean finishBot() {
-        if (!isBotTurn() || !game.play(path)) return false;
-        setPath(List.of());
+        return isBotTurn() && play();
+    }
+
+    private boolean play() {
+        if (!game.play(path)) return false;
+        prepareTurn();
         return true;
     }
 

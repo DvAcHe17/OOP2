@@ -19,6 +19,7 @@ public class GameTest {
         testPreview();
         testSelection();
         testBotTurn();
+        testBotMatch();
         testRoutes();
         testBot(new EasyBot());
         testStartCamp();
@@ -116,6 +117,33 @@ public class GameTest {
         assert turn.finish() && turn.game().isLastReply();
         assert turn.finishBot() && turn.game().result() == Game.Result.DRAW;
         assert !turn.isBotTurn() && !turn.finishBot();
+    }
+
+    private static void testBotMatch() {
+        var levels = List.of(Opponent.EASY, Opponent.MEDIUM, Opponent.HARD);
+        for (Opponent red : levels) {
+            for (Opponent blue : levels) {
+                Board board = new Board();
+                var turn = new TurnSelection(board, red, blue);
+                for (char player : new char[]{'X', 'O', 'X'}) {
+                    var move = turn.path();
+                    assert turn.isBotTurn() && turn.game().currentPlayer() == player;
+                    assert board.canMove(player, move);
+                    assert !turn.select(move.getFirst()) && !turn.finish();
+                    turn.undo();
+                    turn.cancel();
+                    assert turn.path().equals(move) && turn.finishBot();
+                    assert board.at(move.getLast()) == player;
+                }
+            }
+        }
+
+        var end = new TurnSelection(nearFinishBoard(), Opponent.HARD, Opponent.HARD);
+        assert end.finishBot() && end.game().isLastReply();
+        assert end.finishBot() && end.game().result() == Game.Result.DRAW;
+        assert end.path().isEmpty() && !end.isBotTurn() && !end.finishBot();
+        var blocked = new TurnSelection(new Board(List.of()), Opponent.EASY, Opponent.MEDIUM);
+        assert blocked.path().isEmpty() && !blocked.finishBot();
     }
 
     private static void testSelection() {
