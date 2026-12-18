@@ -68,6 +68,9 @@ public class GameTest {
         assert Main.parse("  3  9 4 10 ").equals(List.of(new Position(3, 9), new Position(4, 10)));
         assert Main.parse("3 9 4").isEmpty();
         assert Main.parse("abc 9 4 10").isEmpty();
+        assert Main.parse("3 9 4 2147483648").isEmpty();
+        assert Main.parse("2 10 4 12 6 10").equals(List.of(
+                new Position(2, 10), new Position(4, 12), new Position(6, 10)));
         assert Main.parse("").isEmpty();
     }
 
@@ -133,6 +136,7 @@ public class GameTest {
         }
         assert cells == 121 && top == 10 && bottom == 10;
         assert !board.contains(new Position(0, 0));
+        assert !board.hasFinished('.');
         assert board.at(new Position(0, 12)) == 'X';
         assert board.at(new Position(16, 12)) == 'O';
         assert board.at(new Position(8, 12)) == '.';

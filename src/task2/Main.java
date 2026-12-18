@@ -11,7 +11,9 @@ public class Main {
         Game game = new Game(board);
         Scanner scanner = new Scanner(System.in);
         System.out.println("Китайские шашки. X идут вниз, O — вверх.");
-        System.out.println("Введите ряд и столбец для старта и каждой остановки. Пример: 3 9 4 10");
+        System.out.println("Займите все 10 клеток противоположного луча.");
+        System.out.println("Введите ряд и столбец старта и каждой остановки. Пример: 3 9 4 10");
+        System.out.println("За ход разрешен один шаг или серия прыжков через шашки любого цвета.");
         System.out.println("Выход: exit");
         printBoard(board);
 
@@ -24,11 +26,10 @@ public class Main {
             if (path.isEmpty()) {
                 System.out.println("Нужны хотя бы две пары целых чисел.");
             } else if (!game.play(path)) {
-                System.out.println("Так ходить нельзя. Попробуйте ещё раз.");
+                System.out.println("Так ходить нельзя. Проверьте маршрут и повторите ход.");
             } else {
                 printBoard(board);
-                if (game.currentPlayer() == 'O' && board.hasFinished('X')
-                        && game.result() == Game.Result.PLAYING) {
+                if (game.isLastReply()) {
                     System.out.println("X закончил. У O остался один ход для ничьей.");
                 }
             }
@@ -51,7 +52,7 @@ public class Main {
         } catch (NumberFormatException e) {
             return List.of();
         }
-        return path;
+        return List.copyOf(path);
     }
 
     private static void printBoard(Board board) {
