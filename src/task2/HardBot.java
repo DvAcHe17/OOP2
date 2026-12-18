@@ -1,17 +1,14 @@
 package task2;
 
-import java.util.Collections;
 import java.util.List;
 
 public final class HardBot implements Bot {
     @Override
     public List<Position> chooseMove(Board board, char player) {
         char opponent = player == 'X' ? 'O' : 'X';
-        var moves = board.moves(player);
-        Collections.shuffle(moves);
         List<Position> best = List.of();
         int bestScore = Integer.MIN_VALUE;
-        for (var move : moves) {
+        for (var move : Bot.candidates(board, player)) {
             Board next = new Board(board);
             next.move(player, move);
             if (next.hasFinished(player)) return move;
